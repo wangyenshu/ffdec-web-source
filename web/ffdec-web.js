@@ -1,16 +1,17 @@
 /*
- * ffdec-web.js -- runs the JPEXS Free Flash Decompiler desktop GUI (Java Swing) in the
- * browser on the OpenJDK 21 WebAssembly runtime (emscripten-forge openjdk21 + x11.wasm),
- * and connects it to the page: opening local files, downloading results, keeping settings.
+ * ffdec-web.js -- loads the OpenJDK 21 WebAssembly runtime (emscripten-forge openjdk21 with
+ * x11.wasm), starts the FFDec GUI through the launcher, and connects it to the page: opening
+ * local files, downloading results, storing settings.
  *
- * Layout expected in the page:  #screen (X11 root; Java windows are drawn here),
- * plus the optional controls wired up in index.html.
+ * The page provides #screen, the element x11.wasm draws Java windows into (the X11 root).
  *
- * Virtual file system (inside the Java VM):
- *   /app                       FFDec jars (read-only)
- *   /home/web_user/files       files you open from your computer land here
- *   /home/web_user/exports     suggested target for exports; download from the Files panel
- *   /home/web_user/.config     FFDec settings (kept in this browser, IndexedDB)
+ * Virtual file system:
+ *   /app                       FFDec jars and launcher
+ *   /home/web_user/files       files opened from the local disk
+ *   /home/web_user/exports     default target of export and save dialogs
+ *   /home/web_user/.config     FFDec settings (stored in IndexedDB)
+ *
+ * See docs/implementation.md for the command/event protocol with the launcher.
  */
 (function (global) {
   'use strict';
@@ -158,8 +159,8 @@
   FFDecWeb.prototype.start = function () {
     var self = this, opt = this.opt;
     if (!global.crossOriginIsolated) {
-      return Promise.reject(new Error('This page is not cross-origin isolated, so Java threads cannot run. ' +
-        'Serve it over https (or localhost) with COOP/COEP headers, or let coi-serviceworker.js add them (reload once).'));
+      return Promise.reject(new Error('The page is not cross-origin isolated. Serve it over HTTPS or from ' +
+        'localhost, with COOP/COEP headers or coi-serviceworker.js.'));
     }
     var runtime = BASE + (opt.runtimeDir || 'runtime/');
     var progress = { jre: [0, 0], app: [0, 0] };

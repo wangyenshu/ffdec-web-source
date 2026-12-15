@@ -3,17 +3,20 @@
  * Linked with  -Wl,--wrap=XGetImage -Wl,--wrap=XCreateImage -Wl,--wrap=hb_jdk_font_create
  *              -Wl,--wrap=hb_font_set_funcs
  *
- * 1. x11.wasm: XGetImage (and XCreateImage) return an XImage whose destroy hook does not release the pixel
- *    buffer. Java2D reads pixels back with XGetImage for every anti-aliased or composited
- *    draw on an X11 surface and frees them with XDestroyImage, so the Flash preview leaked
- *    ~40 MB/s until the 2 GB wasm memory ran out and malloc aborted.
+ * 1. x11.wasm: images returned by XGetImage and XCreateImage have a destroy hook that frees
+ *    neither the pixel buffer nor the XImage. Java2D creates and destroys one for each
+ *    read-back and each blit to a window; with the SWF preview running, memory grew by about
+ *    40 MB/s until the 2 GB limit, then malloc aborted. The wrappers install a hook that frees
+ *    both, as Xlib's XDestroyImage does.
  *
  * 2. OpenJDK libfontmanager (hb-jdk-font.cc) passes `static void _do_nothing(void)` to
- *    hb_font_set_funcs cast to hb_destroy_func_t, i.e. void (*)(void *). Native ABIs tolerate
- *    the mismatch; WebAssembly traps ("function signature mismatch") when hb_font_destroy
- *    calls it, which killed the VM whenever Java laid out text through HarfBuzz.
- *    The JDK call is recognised by its user data (the JDKFontInfo passed to
- *    hb_jdk_font_create) and gets a correctly typed no-op; HarfBuzz's own calls are untouched.
+ *    hb_font_set_funcs, cast to hb_destroy_func_t (void (*)(void *)). Native ABIs ignore the
+ *    extra argument; WebAssembly traps ("function signature mismatch") when hb_font_destroy
+ *    calls it, the first time Java shapes text. The JDK's call is recognised by its user data
+ *    (the JDKFontInfo passed to hb_jdk_font_create) and gets a correctly typed no-op;
+ *    HarfBuzz's own calls are passed through.
+ *
+ * See docs/implementation.md.
  *
  * GPL-2.0 with the Classpath exception, like OpenJDK.
  */

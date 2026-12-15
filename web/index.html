@@ -108,13 +108,13 @@
 </head>
 <body>
 <header>
-  <div class="brand"><img src="icon.png" alt=""><b>FFDec</b><span>JPEXS Free Flash Decompiler · in your browser</span></div>
-  <button id="btnOpen" class="primary" disabled title="Open SWF, SWC, GFX, ZIP… from your computer">Open file…</button>
-  <button id="btnFiles" aria-pressed="false" disabled title="Download exports and saved files">Files</button>
-  <button id="btnLog" aria-pressed="false" title="Java console output">Log</button>
+  <div class="brand"><img src="icon.png" alt=""><b>FFDec</b><span>@FFDEC_VERSION@</span></div>
+  <button id="btnOpen" class="primary" disabled title="Open SWF, SWC, GFX or ZIP">Open…</button>
+  <button id="btnFiles" aria-pressed="false" disabled title="Exported and opened files">Files</button>
+  <button id="btnLog" aria-pressed="false" title="Java output">Log</button>
   <div class="spacer"></div>
-  <div id="status">Loading…</div>
-  <button id="btnHelp" title="How this works">?</button>
+  <div id="status">Loading</div>
+  <button id="btnHelp" title="Help">?</button>
 </header>
 <main>
   <div id="screen"></div>
@@ -122,40 +122,40 @@
   <div id="loading" class="overlay">
     <div class="card">
       <h1><img src="icon.png" alt="">JPEXS Free Flash Decompiler</h1>
-      <p>The full desktop application, running on a Java virtual machine compiled to WebAssembly. Your files stay in this browser.</p>
+      <p>Runs in the browser. Files are not uploaded.</p>
       <div id="bar" class="bar"><i></i></div>
-      <div id="phase"><span id="phaseText">Preparing…</span><span id="phaseNum"></span></div>
-      <p id="phaseNote" style="font-size:12px">The first visit downloads about 50&nbsp;MB; later visits come from the browser cache.</p>
+      <div id="phase"><span id="phaseText">Loading</span><span id="phaseNum"></span></div>
+      <p id="phaseNote" style="font-size:12px">About 47&nbsp;MB on the first visit.</p>
       <div id="loadError"></div>
     </div>
   </div>
 
-  <div id="drop" class="overlay"><div>Drop files to open them in FFDec</div></div>
+  <div id="drop" class="overlay"><div>Drop to open</div></div>
 
   <aside id="files" aria-label="Files">
-    <div class="head"><h2>Files</h2><button id="btnRefresh" title="Refresh">Refresh</button><button id="btnCloseFiles" title="Close">✕</button></div>
+    <div class="head"><h2>Files</h2><button id="btnRefresh">Refresh</button><button id="btnCloseFiles" title="Close">✕</button></div>
     <div class="scroll" id="filesBody"></div>
-    <div class="foot"><span id="storeInfo">Settings and opened files are kept in this browser.</span><button id="btnClear" title="Delete everything this page stored in the browser">Clear</button></div>
+    <div class="foot"><span id="storeInfo">Settings and opened files are stored in this browser.</span><button id="btnClear" title="Delete stored settings and files">Clear</button></div>
   </aside>
 
   <aside id="log" aria-label="Log">
-    <div class="head"><h2>Java console</h2><button id="btnCopyLog">Copy</button><button id="btnCloseLog">✕</button></div>
+    <div class="head"><h2>Java output</h2><button id="btnCopyLog">Copy</button><button id="btnCloseLog" title="Close">✕</button></div>
     <div class="scroll"><pre id="logText"></pre></div>
   </aside>
 
   <div id="help" class="overlay" role="dialog" aria-label="Help">
     <div class="card">
       <button class="close" id="btnCloseHelp">Close</button>
-      <h1><img src="icon.png" alt="">FFDec in the browser</h1>
-      <p>This is the unmodified JPEXS Free Flash Decompiler GUI (version @FFDEC_VERSION@), running on OpenJDK&nbsp;21 compiled to WebAssembly. Nothing is uploaded to a server.</p>
+      <h1><img src="icon.png" alt="">Help</h1>
       <ul>
-        <li><b>Open files</b> with <i>Open file…</i> or by dropping them on the page. They are copied to <code>/home/web_user/files</code>, which FFDec's own Open dialog also shows.</li>
-        <li><b>Export or save</b> from FFDec as usual. Choose a folder under <code>/home/web_user/exports</code> (the default), then download it from <i>Files</i>: single files directly, folders as a ZIP.</li>
-        <li><b>Import</b> (replace images, sounds, scripts): put the files into the VM with <i>Files → Upload</i>, then pick them in FFDec's dialog.</li>
-        <li><b>Settings</b> and files in <code>/home/web_user/files</code> are kept in this browser (IndexedDB). <i>Files → Clear</i> removes them.</li>
-        <li>Java runs in an interpreter, so large SWFs take longer than on the desktop. Features that need the OS — the Flash debugger, the proxy, loading SWFs from process memory, video via VLC — do not work here.</li>
+        <li><b>Open</b>: <i>Open…</i> or drag and drop. Files are copied to <code>/home/web_user/files</code>.</li>
+        <li><b>Export, save</b>: the default folder is <code>/home/web_user/exports</code>. Download results from <i>Files</i>.</li>
+        <li><b>Import</b>: add files with <i>Files → Upload</i>, then select them in FFDec.</li>
+        <li><b>Storage</b>: settings and opened files are kept in IndexedDB. <i>Files → Clear</i> deletes them.</li>
+        <li><b>Not available</b>: Flash debugger, proxy, memory search, VLC video, sound.</li>
       </ul>
-      <p>JPEXS Free Flash Decompiler © JPEXS, GPL-3.0 (GUI) / LGPL-3.0 (library). Java runtime: OpenJDK 21 (GPL-2.0 with Classpath exception), via emscripten-forge. <a href="licenses/">Licences</a> · <a href="https://github.com/jindrapetrik/jpexs-decompiler" target="_blank" rel="noopener">Source</a></p>
+      <p>FFDec @FFDEC_VERSION@ (GPL-3.0, LGPL-3.0) on OpenJDK 21 (GPL-2.0 with Classpath exception).
+        <a href="licenses/">Licences</a> · <a href="https://github.com/jindrapetrik/jpexs-decompiler" target="_blank" rel="noopener">FFDec source</a> · <a href="@SOURCE_URL@" target="_blank" rel="noopener">Source of this build</a></p>
     </div>
   </div>
 </main>
@@ -198,18 +198,18 @@
   }
   app.on('progress', function (p) {
     if (p.phase === 'download') {
-      phase('Downloading Java runtime and FFDec', p.total ? p.loaded / p.total : null);
+      phase('Downloading', p.total ? p.loaded / p.total : null);
       $('phaseNum').textContent = mb(p.loaded) + ' / ' + mb(p.total) + ' MB';
-      setStatus('Downloading…');
+      setStatus('Downloading');
     } else if (p.phase === 'java' || p.phase === 'starting') {
-      phase('Starting Java and the FFDec interface', null);
-      $('phaseNote').textContent = 'Swing starts in a Java interpreter, so this takes a little while (usually 15–60 seconds).';
+      phase('Starting Java', null);
+      $('phaseNote').textContent = 'Start-up takes 15–60 s.';
       var s0 = performance.now();
       clearInterval(phaseTimer);
       phaseTimer = setInterval(function () {
         $('phaseNum').textContent = Math.round((performance.now() - s0) / 1000) + ' s';
       }, 500);
-      setStatus('Starting Java…');
+      setStatus('Starting');
     }
   });
 
@@ -226,15 +226,15 @@
     clearInterval(phaseTimer);
     $('loading').style.display = 'none';
     ['btnOpen', 'btnFiles'].forEach(function (id) { $(id).disabled = false; });
-    setStatus('Ready · started in ' + Math.round((performance.now() - t0) / 1000) + ' s', 'ready');
+    setStatus('Ready (' + Math.round((performance.now() - t0) / 1000) + ' s)', 'ready');
     fitNow();
   });
   app.on('event', function (name, args) {
     if (name === 'opened') setStatus('Opened ' + args[0].split('/').pop(), 'ready');
     if (name === 'error') appendLog('ffdec-web: ' + args.join(' '), 'err');
   });
-  app.on('exit', function (code) { fail('Java exited (status ' + code + '). Reload the page to start FFDec again.'); });
-  app.on('abort', function (what) { fail('The Java runtime stopped: ' + what + '\nReload the page to try again. The Log may have details.'); });
+  app.on('exit', function (code) { fail('Java exited with code ' + code + '. Reload the page to restart.'); });
+  app.on('abort', function (what) { fail('Java runtime stopped: ' + what + '\nReload the page to restart. Details are in Log.'); });
 
   // ------------------------------------------------------------------ log
   var logLines = [], logDirty = false;
@@ -304,10 +304,10 @@
       row.appendChild(name);
       if (!e.dir) { var sz = document.createElement('span'); sz.className = 'size'; sz.textContent = fmtSize(e.size); row.appendChild(sz); }
       var acts = document.createElement('span'); acts.className = 'acts';
-      if (!e.dir && openable) acts.appendChild(button('open', 'Open in FFDec', function () { app.open([e.path]); }));
-      acts.appendChild(button('down', e.dir ? 'Download folder as ZIP' : 'Download', function () { app.download(e.path); }));
+      if (!e.dir && openable) acts.appendChild(button('open', 'Open', function () { app.open([e.path]); }));
+      acts.appendChild(button('down', e.dir ? 'Download as ZIP' : 'Download', function () { app.download(e.path); }));
       acts.appendChild(button('del', 'Delete', function () {
-        if (confirm('Delete ' + e.path + (e.dir ? ' and everything in it' : '') + '?')) { app.remove(e.path); }
+        if (confirm('Delete ' + e.path + '?')) { app.remove(e.path); }
       }));
       row.appendChild(acts);
       if (e.dir) name.onclick = function () { expanded[e.path] = !expanded[e.path]; renderFiles(); };
@@ -320,10 +320,10 @@
   function section(title, dir, hint, openable) {
     var s = document.createElement('div'); s.className = 'section';
     var h = document.createElement('h3'); var t = document.createElement('span'); t.textContent = title; h.appendChild(t);
-    var up = document.createElement('button'); up.textContent = 'Upload'; up.title = 'Copy files from your computer into ' + dir;
+    var up = document.createElement('button'); up.textContent = 'Upload'; up.title = 'Upload to ' + dir;
     up.onclick = function () { uploadTarget = dir; $('uploadPick').click(); };
     h.appendChild(up);
-    var all = document.createElement('button'); all.textContent = 'ZIP'; all.title = 'Download everything in ' + dir + ' as a ZIP';
+    var all = document.createElement('button'); all.textContent = 'ZIP'; all.title = 'Download as ZIP';
     all.onclick = function () { app.download(dir); };
     h.appendChild(all);
     s.appendChild(h);
@@ -338,9 +338,9 @@
     var body = $('filesBody'), top = body.scrollTop;
     body.textContent = '';
     body.appendChild(section('Exports', FFDecWeb.EXPORTS_DIR,
-      'Choose <code>/home/web_user/exports</code> when FFDec asks where to export or save, then download here.', false));
+      'Default folder for exports and saves.', false));
     body.appendChild(section('Opened files', FFDecWeb.FILES_DIR,
-      'Files you opened from your computer. Saving in FFDec writes back here.', true));
+      'Files opened from disk. Saving in FFDec overwrites them here.', true));
     body.scrollTop = top;
   }
   setInterval(renderFiles, 4000);
@@ -353,14 +353,14 @@
     this.value = '';
   };
   $('btnClear').onclick = function () {
-    if (!confirm('Delete FFDec settings and files stored in this browser? The current session is not affected until you reload.')) return;
-    app.clearStorage().then(function () { $('storeInfo').textContent = 'Browser storage cleared. Nothing will be kept until you reload.'; });
+    if (!confirm('Delete stored settings and files? This takes effect after a reload.')) return;
+    app.clearStorage().then(function () { $('storeInfo').textContent = 'Storage cleared.'; });
   };
 
   // ------------------------------------------------------------------ opening files
   $('btnOpen').onclick = function () { $('filePick').click(); };
   $('filePick').onchange = function () {
-    if (this.files.length) app.openLocalFiles(this.files).then(function (p) { setStatus('Opening ' + p.map(function (x) { return x.split('/').pop(); }).join(', ') + '…'); });
+    if (this.files.length) app.openLocalFiles(this.files).then(function (p) { setStatus('Opening ' + p.map(function (x) { return x.split('/').pop(); }).join(', ')); });
     this.value = '';
   };
   var dragDepth = 0;
@@ -388,7 +388,7 @@
   // ------------------------------------------------------------------ go
   app.start().then(fitNow).catch(function (e) {
     if (!window.crossOriginIsolated && window.isSecureContext && navigator.serviceWorker) {
-      phase('Enabling cross-origin isolation (one-time reload)…', null);
+      phase('Enabling cross-origin isolation', null);
       setTimeout(function () { if (!window.crossOriginIsolated) fail(String(e.message || e)); }, 6000);
       return;
     }

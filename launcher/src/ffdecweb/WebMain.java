@@ -1,14 +1,16 @@
 /*
- * ffdec-web launcher: starts the unmodified JPEXS Free Flash Decompiler GUI inside the
- * OpenJDK 21 WebAssembly runtime and bridges it to the hosting web page.
+ * ffdec-web launcher: starts the unmodified JPEXS Free Flash Decompiler GUI in the OpenJDK 21
+ * WebAssembly runtime and connects it to the web page.
  *
- *  - Skips start-up work that is pathologically slow on an interpreter-only JVM
- *    (the charset scan in Utf8Helper) by injecting a list precomputed at build time.
- *  - Turns off features that need sockets or a native OS (update check, debugger server).
+ *  - Sets the result of the charset scan in Utf8Helper from a list computed at build time
+ *    (the scan takes about 190 s on an interpreter-only JVM).
+ *  - Turns off features that need sockets (update check, debugger server).
  *  - Reads commands from System.in, written by the page (ffdec-web.js):
  *        open <TAB> /path/file.swf    open a file in the GUI
  *        fit <TAB> width <TAB> height make the main window fill the browser viewport
  *        save                         write the configuration now
+ *        selftest                     shape text through HarfBuzz and repaint the main window
+ *                                     (used by tools/smoke_test.py; reports "selftest ok")
  *  - Writes events to System.out as lines starting with "@@ffdecweb ", read by the page.
  *
  * GPL-3.0-or-later (same licence as JPEXS Free Flash Decompiler GUI).
@@ -23,8 +25,13 @@ import com.jpexs.decompiler.flash.gui.debugger.DebuggerTools;
 import com.jpexs.helpers.utf8.Utf8Helper;
 
 import java.awt.EventQueue;
+import java.awt.Font;
 import java.awt.Frame;
 import java.awt.Window;
+import java.awt.font.FontRenderContext;
+import java.awt.font.GlyphVector;
+import java.awt.font.TextAttribute;
+import java.awt.font.TextLayout;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.InputStream;
@@ -34,7 +41,9 @@ import java.lang.reflect.Field;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public final class WebMain {
 
@@ -223,6 +232,30 @@ public final class WebMain {
         }
     }
 
+    /**
+     * Exercise native paths that differ in WebAssembly: text shaping (HarfBuzz through
+     * SunLayoutEngine, with kerning and ligatures) and a repaint of the main window.
+     */
+    private static void selfTest() {
+        try {
+            Font font = new Font(Font.SANS_SERIF, Font.PLAIN, 14);
+            FontRenderContext frc = new FontRenderContext(null, true, true);
+            char[] text = "office AVA Wa ffi".toCharArray();
+            GlyphVector gv = font.layoutGlyphVector(frc, text, 0, text.length, Font.LAYOUT_LEFT_TO_RIGHT);
+            Map<TextAttribute, Object> attrs = new HashMap<>();
+            attrs.put(TextAttribute.KERNING, TextAttribute.KERNING_ON);
+            attrs.put(TextAttribute.LIGATURES, TextAttribute.LIGATURES_ON);
+            TextLayout layout = new TextLayout("office AVA Wa ffi", font.deriveFont(attrs), frc);
+            Window w = mainWindow();
+            if (w != null) {
+                w.repaint();
+            }
+            event("selftest\tok\t" + gv.getNumGlyphs() + "\t" + Math.round(layout.getAdvance()));
+        } catch (Throwable t) {
+            event("selftest\tfailed\t" + t);
+        }
+    }
+
     private static void readCommands() {
         try (BufferedReader r = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8))) {
             String line;
@@ -253,6 +286,9 @@ public final class WebMain {
                             break;
                         case "ping":
                             event("pong");
+                            break;
+                        case "selftest":
+                            EventQueue.invokeLater(WebMain::selfTest);
                             break;
                         default:
                             break;

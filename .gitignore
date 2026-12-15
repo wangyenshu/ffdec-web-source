@@ -1,0 +1,4 @@
+# build.sh scratch directory (toolchain, downloads) and output
+/.build/
+/dist/
+__pycache__/
