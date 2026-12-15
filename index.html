@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JPEXS Free Flash Decompiler — Web</title>
+<link rel="icon" href="icon.png">
+<!-- Adds the COOP/COEP headers Java threads need (SharedArrayBuffer) when the server does not. -->
+<script src="coi-serviceworker.js"></script>
+<style>
+  :root {
+    --bar: #13263b; --bar-fg: #e9eef4; --bar-muted: #9fb0c2; --accent: #d7262e;
+    --panel: #ffffff; --panel-fg: #1b2430; --muted: #66717e; --line: #d8dee5; --hover: #eef3f8;
+    --screen: #5d6f82; --ok: #2f9e5b;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { display: flex; flex-direction: column; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--screen); color: var(--panel-fg); overflow: hidden; }
+  header { flex: 0 0 38px; display: flex; align-items: center; gap: 6px; padding: 0 8px 0 10px;
+    background: var(--bar); color: var(--bar-fg); user-select: none; }
+  .brand { display: flex; align-items: center; gap: 8px; margin-right: 10px; white-space: nowrap; }
+  .brand img { width: 22px; height: 22px; }
+  .brand b { font-weight: 600; letter-spacing: .01em; }
+  .brand span { color: var(--bar-muted); }
+  header button { height: 28px; padding: 0 11px; border: 1px solid #2c4560; border-radius: 6px;
+    background: #1b3350; color: var(--bar-fg); font: inherit; cursor: pointer; white-space: nowrap; }
+  header button:hover:enabled { background: #24426a; }
+  header button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  header button.primary:hover:enabled { background: #e8323a; }
+  header button[aria-pressed="true"] { background: #2d5280; border-color: #4a77ad; }
+  header button:disabled { opacity: .5; cursor: default; }
+  .spacer { flex: 1; }
+  #status { color: var(--bar-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40vw; }
+  #status::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+    margin-right: 7px; background: #c9a227; vertical-align: 0; }
+  #status.ready::before { background: var(--ok); }
+  #status.failed::before { background: var(--accent); }
+
+  main { position: relative; flex: 1 1 auto; min-height: 0; }
+  /* x11.wasm draws every Java window inside this element; its size is the X screen size */
+  #screen { position: absolute; inset: 0; background: var(--screen); }
+
+  .overlay { position: absolute; inset: 0; display: grid; place-items: center; z-index: 50; }
+  #loading { background: var(--screen); }
+  .card { width: min(460px, calc(100vw - 32px)); background: var(--panel); border-radius: 12px; padding: 22px 24px;
+    box-shadow: 0 10px 40px #0003; }
+  .card h1 { font-size: 17px; margin: 0 0 4px; display: flex; align-items: center; gap: 10px; }
+  .card h1 img { width: 30px; height: 30px; }
+  .card p { margin: 6px 0; color: var(--muted); }
+  .bar { height: 8px; background: #e6ebf0; border-radius: 4px; overflow: hidden; margin: 16px 0 8px; }
+  .bar > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+  .bar.indeterminate > i { width: 30%; animation: slide 1.4s ease-in-out infinite; }
+  @keyframes slide { 0% { margin-left: -30%; } 100% { margin-left: 100%; } }
+  #phase { display: flex; justify-content: space-between; color: var(--panel-fg); font-variant-numeric: tabular-nums; }
+  #loadError { display: none; margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: #fdecec; color: #8a1c1c;
+    white-space: pre-wrap; }
+
+  #drop { display: none; background: #13263bcc; color: #fff; font-size: 18px; pointer-events: none; }
+  #drop div { border: 2px dashed #fff8; border-radius: 16px; padding: 40px 60px; }
+  body.dragging #drop { display: grid; }
+
+  aside { position: absolute; z-index: 40; background: var(--panel); color: var(--panel-fg); display: none;
+    box-shadow: 0 6px 30px #0004; }
+  aside.open { display: flex; flex-direction: column; }
+  #files { top: 0; right: 0; bottom: 0; width: min(380px, 100vw); border-left: 1px solid var(--line); }
+  #log { left: 0; right: 0; bottom: 0; height: 36vh; border-top: 1px solid var(--line); }
+  aside .head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  aside .head h2 { font-size: 14px; margin: 0; flex: 1; }
+  aside .head button, .section button { border: 1px solid var(--line); background: #fff; border-radius: 6px;
+    height: 26px; padding: 0 9px; font: inherit; cursor: pointer; color: var(--panel-fg); }
+  aside .head button:hover, .section button:hover { background: var(--hover); }
+  .scroll { overflow: auto; flex: 1; }
+  .section { padding: 10px 12px 4px; }
+  .section h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 12px; text-transform: uppercase;
+    letter-spacing: .04em; color: var(--muted); }
+  .section h3 span { flex: 1; }
+  .section .hint { color: var(--muted); margin: 0 0 8px; font-size: 12px; }
+  .section code { background: #f1f4f7; border-radius: 4px; padding: 0 4px; font-size: 11.5px; }
+  ul.tree { list-style: none; margin: 0 0 8px; padding: 0; }
+  ul.tree ul { list-style: none; margin: 0; padding-left: 16px; }
+  .row { display: flex; align-items: center; gap: 6px; padding: 3px 4px; border-radius: 5px; min-height: 28px; }
+  .row:hover { background: var(--hover); }
+  .row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .name.dir { cursor: pointer; font-weight: 500; }
+  .row .size { color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+  .row .acts { display: flex; gap: 2px; opacity: .55; }
+  .row:hover .acts { opacity: 1; }
+  .row .acts button { border: 0; background: transparent; width: 24px; height: 24px; padding: 0; border-radius: 4px; cursor: pointer;
+    display: grid; place-items: center; color: var(--panel-fg); }
+  .row .acts button:hover { background: #dde5ee; }
+  .row svg { width: 15px; height: 15px; flex: none; }
+  .empty { color: var(--muted); font-style: italic; padding: 2px 4px 8px; }
+  .foot { padding: 10px 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; display: flex; gap: 8px; align-items: center; }
+  .foot button { margin-left: auto; }
+  #logText { margin: 0; padding: 8px 12px; font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; }
+  #logText .err { color: #a3261d; }
+
+  #help { background: #0006; z-index: 60; display: none; }
+  #help.open { display: grid; }
+  #help .card { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 80px); overflow: auto; }
+  #help ul { padding-left: 18px; color: var(--panel-fg); }
+  #help li { margin: 4px 0; }
+  #help .close { float: right; border: 1px solid var(--line); background: #fff; border-radius: 6px; height: 26px; cursor: pointer; }
+  input[type=file] { display: none; }
+  @media (max-width: 720px) { .brand span, #status { display: none; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><img src="icon.png" alt=""><b>FFDec</b><span>26.6.0</span></div>
+  <button id="btnOpen" class="primary" disabled title="Open SWF, SWC, GFX or ZIP">Open…</button>
+  <button id="btnFiles" aria-pressed="false" disabled title="Exported and opened files">Files</button>
+  <button id="btnLog" aria-pressed="false" title="Java output">Log</button>
+  <div class="spacer"></div>
+  <div id="status">Loading</div>
+  <button id="btnHelp" title="Help">?</button>
+</header>
+<main>
+  <div id="screen"></div>
+
+  <div id="loading" class="overlay">
+    <div class="card">
+      <h1><img src="icon.png" alt="">JPEXS Free Flash Decompiler</h1>
+      <p>Runs in the browser. Files are not uploaded.</p>
+      <div id="bar" class="bar"><i></i></div>
+      <div id="phase"><span id="phaseText">Loading</span><span id="phaseNum"></span></div>
+      <p id="phaseNote" style="font-size:12px">About 47&nbsp;MB on the first visit.</p>
+      <div id="loadError"></div>
+    </div>
+  </div>
+
+  <div id="drop" class="overlay"><div>Drop to open</div></div>
+
+  <aside id="files" aria-label="Files">
+    <div class="head"><h2>Files</h2><button id="btnRefresh">Refresh</button><button id="btnCloseFiles" title="Close">✕</button></div>
+    <div class="scroll" id="filesBody"></div>
+    <div class="foot"><span id="storeInfo">Settings and opened files are stored in this browser.</span><button id="btnClear" title="Delete stored settings and files">Clear</button></div>
+  </aside>
+
+  <aside id="log" aria-label="Log">
+    <div class="head"><h2>Java output</h2><button id="btnCopyLog">Copy</button><button id="btnCloseLog" title="Close">✕</button></div>
+    <div class="scroll"><pre id="logText"></pre></div>
+  </aside>
+
+  <div id="help" class="overlay" role="dialog" aria-label="Help">
+    <div class="card">
+      <button class="close" id="btnCloseHelp">Close</button>
+      <h1><img src="icon.png" alt="">Help</h1>
+      <ul>
+        <li><b>Open</b>: <i>Open…</i> or drag and drop. Files are copied to <code>/home/web_user/files</code>.</li>
+        <li><b>Export, save</b>: the default folder is <code>/home/web_user/exports</code>. Download results from <i>Files</i>.</li>
+        <li><b>Import</b>: add files with <i>Files → Upload</i>, then select them in FFDec.</li>
+        <li><b>Storage</b>: settings and opened files are kept in IndexedDB. <i>Files → Clear</i> deletes them.</li>
+        <li><b>Not available</b>: Flash debugger, proxy, memory search, VLC video, sound.</li>
+      </ul>
+      <p>FFDec 26.6.0 (GPL-3.0, LGPL-3.0) on OpenJDK 21 (GPL-2.0 with Classpath exception).
+        <a href="licenses/">Licences</a> · <a href="https://github.com/jindrapetrik/jpexs-decompiler" target="_blank" rel="noopener">FFDec source</a> · <a href="https://github.com/wangyenshu/ffdec-web-source" target="_blank" rel="noopener">Source of this build</a></p>
+    </div>
+  </div>
+</main>
+<input id="filePick" type="file" multiple>
+<input id="uploadPick" type="file" multiple>
+
+<script src="ffdec-web.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var params = new URLSearchParams(location.search);
+  // FFDec translations whose script the bundled DejaVu fonts can draw (no CJK fonts here);
+  // ?lang=xx (or xx-YY) overrides, and FFDec's own language setting wins once it is saved
+  var LANGS = ['ca', 'cs', 'de', 'en', 'es', 'fr', 'hu', 'it', 'nl', 'pl', 'pt', 'ru', 'sk', 'sl', 'sv', 'tr', 'uk'];
+  var locale = (params.get('lang') || navigator.language || 'en').split(/[-_]/);
+  var lang = locale[0].toLowerCase(), country = (locale[1] || '').toUpperCase();
+  if (!params.get('lang') && LANGS.indexOf(lang) < 0) { lang = 'en'; country = ''; }
+  var app = new FFDecWeb({
+    root: $('screen'),
+    heap: params.get('heap') || undefined,
+    runtimeDir: params.get('runtime') || undefined,
+    language: lang,
+    country: country,
+    jvmArgs: (country ? ['-Duser.country=' + country] : []).concat((params.get('jvm') || '').split(',').filter(Boolean)),
+  });
+  window.ffdec = app;
+
+  var t0 = performance.now();
+  function mb(n) { return (n / 1048576).toFixed(1); }
+  function setStatus(text, cls) { var s = $('status'); s.textContent = text; s.className = cls || ''; }
+
+  // ------------------------------------------------------------------ loading
+  var phaseTimer = null;
+  function phase(text, frac) {
+    $('phaseText').textContent = text;
+    var bar = $('bar');
+    if (frac == null) { bar.classList.add('indeterminate'); bar.firstElementChild.style.width = ''; }
+    else { bar.classList.remove('indeterminate'); bar.firstElementChild.style.width = (frac * 100).toFixed(1) + '%'; }
+  }
+  app.on('progress', function (p) {
+    if (p.phase === 'download') {
+      phase('Downloading', p.total ? p.loaded / p.total : null);
+      $('phaseNum').textContent = mb(p.loaded) + ' / ' + mb(p.total) + ' MB';
+      setStatus('Downloading');
+    } else if (p.phase === 'java' || p.phase === 'starting') {
+      phase('Starting Java', null);
+      $('phaseNote').textContent = 'Start-up takes 15–60 s.';
+      var s0 = performance.now();
+      clearInterval(phaseTimer);
+      phaseTimer = setInterval(function () {
+        $('phaseNum').textContent = Math.round((performance.now() - s0) / 1000) + ' s';
+      }, 500);
+      setStatus('Starting');
+    }
+  });
+
+  function fail(msg) {
+    clearInterval(phaseTimer);
+    $('loading').style.display = '';
+    $('bar').style.display = 'none';
+    $('phase').style.display = 'none';
+    var e = $('loadError'); e.style.display = 'block'; e.textContent = msg;
+    setStatus('Stopped', 'failed');
+  }
+
+  app.on('ready', function () {
+    clearInterval(phaseTimer);
+    $('loading').style.display = 'none';
+    ['btnOpen', 'btnFiles'].forEach(function (id) { $(id).disabled = false; });
+    setStatus('Ready (' + Math.round((performance.now() - t0) / 1000) + ' s)', 'ready');
+    fitNow();
+  });
+  app.on('event', function (name, args) {
+    if (name === 'opened') setStatus('Opened ' + args[0].split('/').pop(), 'ready');
+    if (name === 'error') appendLog('ffdec-web: ' + args.join(' '), 'err');
+  });
+  app.on('exit', function (code) { fail('Java exited with code ' + code + '. Reload the page to restart.'); });
+  app.on('abort', function (what) { fail('Java runtime stopped: ' + what + '\nReload the page to restart. Details are in Log.'); });
+
+  // ------------------------------------------------------------------ log
+  var logLines = [], logDirty = false;
+  function appendLog(s, kind) {
+    logLines.push([s, kind]);
+    if (logLines.length > 4000) logLines.splice(0, logLines.length - 3000);
+    if (!logDirty) { logDirty = true; requestAnimationFrame(renderLog); }
+  }
+  function renderLog() {
+    logDirty = false;
+    if (!$('log').classList.contains('open')) return;
+    var pre = $('logText'), frag = document.createDocumentFragment();
+    pre.textContent = '';
+    logLines.forEach(function (l) {
+      var span = document.createElement('span');
+      if (l[1] === 'err') span.className = 'err';
+      span.textContent = l[0] + '\n';
+      frag.appendChild(span);
+    });
+    pre.appendChild(frag);
+    pre.parentNode.scrollTop = pre.parentNode.scrollHeight;
+  }
+  app.on('log', appendLog);
+  if (params.has('debug')) app.on('log', function (s, k) { console.log((k === 'err' ? 'ERR ' : 'OUT ') + s); });
+  $('btnCopyLog').onclick = function () {
+    navigator.clipboard.writeText(logLines.map(function (l) { return l[0]; }).join('\n'));
+  };
+
+  // ------------------------------------------------------------------ panels
+  function toggle(panelId, btnId, force) {
+    var p = $(panelId), open = force != null ? force : !p.classList.contains('open');
+    p.classList.toggle('open', open);
+    $(btnId).setAttribute('aria-pressed', String(open));
+    return open;
+  }
+  $('btnLog').onclick = function () { if (toggle('log', 'btnLog')) renderLog(); };
+  $('btnCloseLog').onclick = function () { toggle('log', 'btnLog', false); };
+  $('btnFiles').onclick = function () { if (toggle('files', 'btnFiles')) renderFiles(); };
+  $('btnCloseFiles').onclick = function () { toggle('files', 'btnFiles', false); };
+  $('btnRefresh').onclick = renderFiles;
+  $('btnHelp').onclick = function () { $('help').classList.add('open'); };
+  $('btnCloseHelp').onclick = function () { $('help').classList.remove('open'); };
+  $('help').onclick = function (e) { if (e.target === this) this.classList.remove('open'); };
+
+  // ------------------------------------------------------------------ files panel
+  var ICON = {
+    open: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 4.5h4l1.5 1.5H14v6.5H2z"/></svg>',
+    down: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg>',
+    del: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9"/></svg>',
+    dir: '<svg viewBox="0 0 16 16" fill="#7aa2cf" stroke="#4d7bb0"><path d="M1.5 3.5h4.5l1.5 1.5h7v8.5h-13z"/></svg>',
+    file: '<svg viewBox="0 0 16 16" fill="#fff" stroke="#7d8896"><path d="M3.5 1.5h6l3 3v10h-9z"/><path d="M9.5 1.5v3h3" fill="none"/></svg>',
+  };
+  var expanded = {};
+  function fmtSize(n) { return n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : mb(n) + ' MB'; }
+  function button(icon, title, fn) {
+    var b = document.createElement('button'); b.innerHTML = ICON[icon]; b.title = title;
+    b.onclick = function (e) { e.stopPropagation(); fn(); };
+    return b;
+  }
+  function tree(dir, openable) {
+    var ul = document.createElement('ul'); ul.className = 'tree';
+    app.list(dir).forEach(function (e) {
+      var li = document.createElement('li'), row = document.createElement('div'); row.className = 'row';
+      row.insertAdjacentHTML('beforeend', e.dir ? ICON.dir : ICON.file);
+      var name = document.createElement('span'); name.className = 'name' + (e.dir ? ' dir' : '');
+      name.textContent = e.dir ? (expanded[e.path] ? '▾ ' : '▸ ') + e.name : e.name; name.title = e.path;
+      row.appendChild(name);
+      if (!e.dir) { var sz = document.createElement('span'); sz.className = 'size'; sz.textContent = fmtSize(e.size); row.appendChild(sz); }
+      var acts = document.createElement('span'); acts.className = 'acts';
+      if (!e.dir && openable) acts.appendChild(button('open', 'Open', function () { app.open([e.path]); }));
+      acts.appendChild(button('down', e.dir ? 'Download as ZIP' : 'Download', function () { app.download(e.path); }));
+      acts.appendChild(button('del', 'Delete', function () {
+        if (confirm('Delete ' + e.path + '?')) { app.remove(e.path); }
+      }));
+      row.appendChild(acts);
+      if (e.dir) name.onclick = function () { expanded[e.path] = !expanded[e.path]; renderFiles(); };
+      li.appendChild(row);
+      if (e.dir && expanded[e.path]) li.appendChild(tree(e.path, openable));
+      ul.appendChild(li);
+    });
+    return ul;
+  }
+  function section(title, dir, hint, openable) {
+    var s = document.createElement('div'); s.className = 'section';
+    var h = document.createElement('h3'); var t = document.createElement('span'); t.textContent = title; h.appendChild(t);
+    var up = document.createElement('button'); up.textContent = 'Upload'; up.title = 'Upload to ' + dir;
+    up.onclick = function () { uploadTarget = dir; $('uploadPick').click(); };
+    h.appendChild(up);
+    var all = document.createElement('button'); all.textContent = 'ZIP'; all.title = 'Download as ZIP';
+    all.onclick = function () { app.download(dir); };
+    h.appendChild(all);
+    s.appendChild(h);
+    var p = document.createElement('p'); p.className = 'hint'; p.innerHTML = hint; s.appendChild(p);
+    var t2 = tree(dir, openable);
+    if (!t2.children.length) { var em = document.createElement('div'); em.className = 'empty'; em.textContent = 'Empty'; s.appendChild(em); }
+    else s.appendChild(t2);
+    return s;
+  }
+  function renderFiles() {
+    if (!app.M || !$('files').classList.contains('open')) return;
+    var body = $('filesBody'), top = body.scrollTop;
+    body.textContent = '';
+    body.appendChild(section('Exports', FFDecWeb.EXPORTS_DIR,
+      'Default folder for exports and saves.', false));
+    body.appendChild(section('Opened files', FFDecWeb.FILES_DIR,
+      'Files opened from disk. Saving in FFDec overwrites them here.', true));
+    body.scrollTop = top;
+  }
+  setInterval(renderFiles, 4000);
+  app.on('fschange', renderFiles);
+
+  var uploadTarget = FFDecWeb.EXPORTS_DIR;
+  $('uploadPick').onchange = function () {
+    var files = this.files; if (!files.length) return;
+    app.importFiles(files, uploadTarget, true).then(renderFiles);
+    this.value = '';
+  };
+  $('btnClear').onclick = function () {
+    if (!confirm('Delete stored settings and files? This takes effect after a reload.')) return;
+    app.clearStorage().then(function () { $('storeInfo').textContent = 'Storage cleared.'; });
+  };
+
+  // ------------------------------------------------------------------ opening files
+  $('btnOpen').onclick = function () { $('filePick').click(); };
+  $('filePick').onchange = function () {
+    if (this.files.length) app.openLocalFiles(this.files).then(function (p) { setStatus('Opening ' + p.map(function (x) { return x.split('/').pop(); }).join(', ')); });
+    this.value = '';
+  };
+  var dragDepth = 0;
+  function hasFiles(e) { return e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types, 'Files') >= 0; }
+  window.addEventListener('dragenter', function (e) { if (hasFiles(e)) { dragDepth++; document.body.classList.add('dragging'); e.preventDefault(); } });
+  window.addEventListener('dragleave', function () { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove('dragging'); } });
+  window.addEventListener('dragover', function (e) { if (hasFiles(e)) e.preventDefault(); });
+  window.addEventListener('drop', function (e) {
+    if (!hasFiles(e)) return;
+    e.preventDefault(); dragDepth = 0; document.body.classList.remove('dragging');
+    if (!app.M) return;
+    app.openLocalFiles(e.dataTransfer.files);
+  });
+
+  // ------------------------------------------------------------------ keep the main window filling the page
+  var fitTimer = null;
+  function fitNow() { var r = $('screen'); app.fit(r.clientWidth, r.clientHeight); }
+  new ResizeObserver(function () { clearTimeout(fitTimer); fitTimer = setTimeout(fitNow, 150); }).observe($('screen'));
+
+  window.addEventListener('beforeunload', function (e) {
+    app.persistNow();
+    if (app.ready) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  // ------------------------------------------------------------------ go
+  app.start().then(fitNow).catch(function (e) {
+    if (!window.crossOriginIsolated && window.isSecureContext && navigator.serviceWorker) {
+      phase('Enabling cross-origin isolation', null);
+      setTimeout(function () { if (!window.crossOriginIsolated) fail(String(e.message || e)); }, 6000);
+      return;
+    }
+    fail(String(e.message || e));
+  });
+})();
+</script>
+</body>
+</html>
