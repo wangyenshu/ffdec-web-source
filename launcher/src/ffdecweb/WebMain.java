@@ -6,10 +6,11 @@
  *    (the scan takes about 190 s on an interpreter-only JVM).
  *  - Turns off features that need sockets (update check, debugger server).
  *  - Reads commands from System.in, written by the page (ffdec-web.js):
- *        open <TAB> /path/file.swf    open a file in the GUI
+ *        open <TAB> /path/file.swf    open a file in the GUI; reports "opened" when loading
+ *                                     starts and "loaded" when FFDec has loaded it
  *        fit <TAB> width <TAB> height make the main window fill the browser viewport
  *        save                         write the configuration now
- *        selftest                     shape text through HarfBuzz and repaint the main window
+ *        selftest                     exercise text shaping and drawing on the main window
  *                                     (used by tools/smoke_test.py; reports "selftest ok")
  *  - Writes events to System.out as lines starting with "@@ffdecweb ", read by the page.
  *
@@ -24,14 +25,20 @@ import com.jpexs.decompiler.flash.gui.debugger.Debugger;
 import com.jpexs.decompiler.flash.gui.debugger.DebuggerTools;
 import com.jpexs.helpers.utf8.Utf8Helper;
 
+import java.awt.Color;
 import java.awt.EventQueue;
 import java.awt.Font;
 import java.awt.Frame;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.Toolkit;
 import java.awt.Window;
 import java.awt.font.FontRenderContext;
 import java.awt.font.GlyphVector;
 import java.awt.font.TextAttribute;
 import java.awt.font.TextLayout;
+import java.awt.geom.Ellipse2D;
+import java.awt.image.BufferedImage;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.InputStream;
@@ -48,6 +55,7 @@ import java.util.Map;
 public final class WebMain {
 
     private static final String EVENT = "@@ffdecweb ";
+    private static final int SELFTEST_DRAWS = 64;
     private static final PrintStream OUT = System.out;
 
     private static volatile int fitWidth = -1;
@@ -233,8 +241,10 @@ public final class WebMain {
     }
 
     /**
-     * Exercise native paths that differ in WebAssembly: text shaping (HarfBuzz through
-     * SunLayoutEngine, with kerning and ligatures) and a repaint of the main window.
+     * Exercise native code paths that behave differently in WebAssembly, a fixed number of times:
+     * text shaping through HarfBuzz (SunLayoutEngine), blits from Java memory to the window
+     * (XCreateImage, XPutImage) and translucent anti-aliased fills on the window (XGetImage
+     * read-back). The page compares malloc'd bytes before and after to detect leaks.
      */
     private static void selfTest() {
         try {
@@ -245,12 +255,35 @@ public final class WebMain {
             Map<TextAttribute, Object> attrs = new HashMap<>();
             attrs.put(TextAttribute.KERNING, TextAttribute.KERNING_ON);
             attrs.put(TextAttribute.LIGATURES, TextAttribute.LIGATURES_ON);
-            TextLayout layout = new TextLayout("office AVA Wa ffi", font.deriveFont(attrs), frc);
+            new TextLayout("office AVA Wa ffi", font.deriveFont(attrs), frc);
+
+            int draws = 0;
             Window w = mainWindow();
-            if (w != null) {
+            Graphics2D g = w == null ? null : (Graphics2D) w.getGraphics();
+            if (g != null) {
+                BufferedImage img = new BufferedImage(512, 512, BufferedImage.TYPE_INT_RGB);
+                Graphics2D ig = img.createGraphics();
+                ig.setColor(Color.LIGHT_GRAY);
+                ig.fillRect(0, 0, 512, 512);
+                ig.dispose();
+                try {
+                    for (int i = 0; i < SELFTEST_DRAWS; i++) {
+                        g.drawImage(img, 0, 0, null);
+                        draws++;
+                    }
+                    g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    g.setColor(new Color(0x40, 0x80, 0xc0, 0x80));
+                    for (int i = 0; i < SELFTEST_DRAWS; i++) {
+                        g.fill(new Ellipse2D.Double(16, 16, 400, 400));
+                        draws++;
+                    }
+                    Toolkit.getDefaultToolkit().sync();
+                } finally {
+                    g.dispose();
+                }
                 w.repaint();
             }
-            event("selftest\tok\t" + gv.getNumGlyphs() + "\t" + Math.round(layout.getAdvance()));
+            event("selftest\tok\t" + gv.getNumGlyphs() + "\t" + draws);
         } catch (Throwable t) {
             event("selftest\tfailed\t" + t);
         }
@@ -267,8 +300,8 @@ public final class WebMain {
                             final String path = p[1];
                             EventQueue.invokeLater(() -> {
                                 try {
-                                    Main.openFile(path, null);
-                                    event("opened\t" + path);
+                                    Object result = Main.openFile(path, null, () -> event("loaded\t" + path), true);
+                                    event("opened\t" + path + "\t" + result);
                                 } catch (Throwable t) {
                                     event("error\t" + t);
                                 }

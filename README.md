@@ -33,10 +33,14 @@ Other servers must send `Cross-Origin-Opener-Policy: same-origin` and
 ## Test
 
 ```bash
-pip install playwright
+pip install playwright && python3 -m playwright install chromium
 python3 tools/serve.py dist 8000 &
-python3 tools/smoke_test.py http://127.0.0.1:8000/ file.swf
+python3 tools/smoke_test.py http://127.0.0.1:8000/
 ```
+
+The test starts FFDec, runs the launcher's self-test (text shaping, 128 draws on the window) and
+fails if the VM stops or if `malloc` usage grows by more than 32 MB. It then opens a generated SWF
+and waits until FFDec has loaded it. It checks counted work, not elapsed time.
 
 ## Limitations
 

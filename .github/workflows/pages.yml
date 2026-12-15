@@ -53,18 +53,20 @@ jobs:
       - name: Build
         run: bash build.sh
 
-      - name: Smoke test in headless Chrome
+      - name: Cache Playwright browser
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-1.63.0-${{ runner.os }}
+
+      - name: Smoke test
         run: |
           set -euo pipefail
           pip install --quiet playwright==1.63.0
           python -m playwright install --with-deps chromium
-          version="${FFDEC_VERSION:-$(sed -n 's/^FFDEC_VERSION="\${FFDEC_VERSION:-\(.*\)}"$/\1/p' build.sh)}"
-          curl -fsSL -o "$RUNNER_TEMP/as2.swf" \
-            "https://raw.githubusercontent.com/jindrapetrik/jpexs-decompiler/version${version}/libsrc/ffdec_lib/testdata/as2/as2.swf"
           python tools/serve.py dist 8000 > "$RUNNER_TEMP/serve.log" 2>&1 &
           for _ in $(seq 30); do curl -fs -o /dev/null http://127.0.0.1:8000/ && break; sleep 1; done
-          CHROME=bundled python tools/smoke_test.py http://127.0.0.1:8000/ "$RUNNER_TEMP/as2.swf" \
-            --timeout 600 --screenshot "$RUNNER_TEMP/smoke.png"
+          python tools/smoke_test.py http://127.0.0.1:8000/ --screenshot "$RUNNER_TEMP/smoke.png"
 
       - name: Upload screenshot
         if: always()

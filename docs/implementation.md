@@ -12,7 +12,13 @@
 
 The page sends commands on standard input: `open <path>`, `fit <width> <height>`, `save` and
 `selftest`. The launcher reports on standard output, in lines starting with `@@ffdecweb `: `ready`,
-`opened`, `saved`, `selftest` and `error`.
+`opened`, `loaded` (from FFDec's after-load callback), `saved`, `selftest` and `error`.
+
+`selftest` shapes text through HarfBuzz and draws 64 image blits and 64 translucent anti-aliased
+fills on the main window. Those are the code paths of the two runtime fixes below. The smoke test
+compares `wasmfix_heap_in_use()`, which `runtime/wasmfix.c` exports as `mallinfo().uordblks`,
+before and after the self-test. With the fixes it grows by about 0.3 MB; without the image fix it
+grows by about 100 MB.
 
 ## Size and start-up
 

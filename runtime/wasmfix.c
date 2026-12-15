@@ -16,12 +16,17 @@
  *    (the JDKFontInfo passed to hb_jdk_font_create) and gets a correctly typed no-op;
  *    HarfBuzz's own calls are passed through.
  *
+ * 3. wasmfix_heap_in_use() returns the bytes allocated with malloc, for the leak check in
+ *    tools/smoke_test.py (the size of WebAssembly memory only grows in large steps).
+ *
  * See docs/implementation.md.
  *
  * GPL-2.0 with the Classpath exception, like OpenJDK.
  */
 #include <stddef.h>
 #include <stdlib.h>
+#include <malloc.h>
+#include <emscripten.h>
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 
@@ -83,4 +88,11 @@ hb_font_t *__wrap_hb_jdk_font_create(hb_face_t *face, void *jdk_font_info, hb_de
 void __wrap_hb_font_set_funcs(hb_font_t *font, hb_font_funcs_t *klass, void *font_data, hb_destroy_func_t destroy) {
   if (font_data != NULL && font_data == wasmfix_jdk_font_info) destroy = wasmfix_no_destroy;
   __real_hb_font_set_funcs(font, klass, font_data, destroy);
+}
+
+/* ---------------------------------------------------------------- 3. heap statistics */
+
+EMSCRIPTEN_KEEPALIVE size_t wasmfix_heap_in_use(void) {
+  struct mallinfo mi = mallinfo();
+  return (size_t)mi.uordblks;
 }
